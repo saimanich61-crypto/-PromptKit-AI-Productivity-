@@ -1,0 +1,913 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PromptKit — Prompt Engineering &amp; AI Productivity</title>
+<style>
+  :root{
+    --bg:#FBF9F5;
+    --panel:#FFFFFF;
+    --ink:#211C16;
+    --ink-soft:#6E6357;
+    --line:#EDE6D9;
+    --accent:#E8672B;
+    --accent-ink:#7A2E0C;
+    --accent-soft:#FCEBDD;
+    --accent-soft-2:#FDF3E8;
+    --mono:'JetBrains Mono', 'SFMono-Regular', Consolas, monospace;
+    --sans:'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --radius:14px;
+    --shadow: 0 1px 2px rgba(33,28,22,.04), 0 8px 24px -12px rgba(33,28,22,.10);
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    font-family:var(--sans);
+    background:var(--bg);
+    color:var(--ink);
+    -webkit-font-smoothing:antialiased;
+  }
+  a{color:inherit;}
+  button{font-family:inherit;}
+
+  /* ---------- Layout shell ---------- */
+  .shell{
+    display:grid;
+    grid-template-columns:248px 1fr;
+    min-height:100vh;
+  }
+  @media (max-width: 860px){
+    .shell{grid-template-columns:1fr;}
+    .sidebar{
+      position:fixed; inset:0 auto 0 0; width:248px; z-index:50;
+      transform:translateX(-100%); transition:transform .25s ease;
+    }
+    .sidebar.open{transform:translateX(0);}
+    .backdrop{position:fixed; inset:0; background:rgba(33,28,22,.35); z-index:40; display:none;}
+    .backdrop.show{display:block;}
+    .topbar-mobile{display:flex !important;}
+  }
+
+  /* ---------- Sidebar ---------- */
+  .sidebar{
+    background:var(--panel);
+    border-right:1px solid var(--line);
+    display:flex; flex-direction:column;
+    padding:22px 16px;
+  }
+  .brand{
+    display:flex; align-items:center; gap:10px;
+    padding:2px 8px 22px;
+  }
+  .brand-mark{
+    width:34px; height:34px; border-radius:10px;
+    background:linear-gradient(155deg, var(--accent), #F2934F);
+    display:flex; align-items:center; justify-content:center;
+    color:#fff; font-size:17px; flex:none;
+  }
+  .brand-text b{display:block; font-size:15px; letter-spacing:-.01em;}
+  .brand-text span{display:block; font-size:11.5px; color:var(--ink-soft);}
+
+  .nav{display:flex; flex-direction:column; gap:2px; margin-top:6px;}
+  .nav-item{
+    display:flex; align-items:center; gap:11px;
+    padding:9px 12px; border-radius:9px;
+    font-size:14px; font-weight:500; color:var(--ink-soft);
+    cursor:pointer; border:none; background:none; text-align:left; width:100%;
+  }
+  .nav-item svg{width:17px; height:17px; flex:none; opacity:.85;}
+  .nav-item:hover{background:var(--accent-soft-2); color:var(--ink);}
+  .nav-item.active{background:var(--accent-soft); color:var(--accent-ink); font-weight:600;}
+
+  .sidebar-foot{
+    margin-top:auto; padding-top:16px; border-top:1px solid var(--line);
+    display:flex; align-items:center; gap:10px; font-size:13px;
+  }
+  .avatar{
+    width:30px; height:30px; border-radius:50%; flex:none;
+    background:#5B4CFF; color:#fff; display:flex; align-items:center; justify-content:center;
+    font-size:12.5px; font-weight:700;
+  }
+  .sidebar-foot .who b{display:block; font-size:13px;}
+  .sidebar-foot .who span{display:block; font-size:11.5px; color:var(--ink-soft);}
+
+  /* ---------- Main ---------- */
+  .main{padding:34px 40px 80px; max-width:1180px; width:100%;}
+  @media (max-width:640px){ .main{padding:20px 16px 60px;} }
+
+  .topbar-mobile{
+    display:none; align-items:center; gap:12px; margin-bottom:18px;
+  }
+  .hamburger{
+    width:36px;height:36px;border-radius:9px;border:1px solid var(--line);
+    background:var(--panel); display:flex; align-items:center; justify-content:center; cursor:pointer;
+  }
+
+  .view{display:none;}
+  .view.active{display:block; animation:fade .35s ease;}
+  @keyframes fade{from{opacity:0; transform:translateY(6px);} to{opacity:1; transform:translateY(0);}}
+
+  .eyebrow{
+    display:inline-flex; align-items:center; gap:7px;
+    background:var(--accent-soft); color:var(--accent-ink);
+    font-size:12.5px; font-weight:600; padding:6px 12px; border-radius:999px;
+    margin-bottom:18px;
+  }
+
+  /* ---------- Dashboard ---------- */
+  .hero{
+    background:radial-gradient(120% 160% at 0% 0%, var(--accent-soft-2) 0%, var(--bg) 60%);
+    border:1px solid var(--line); border-radius:20px;
+    padding:44px 40px; margin-bottom:26px;
+  }
+  .hero h1{
+    font-size:44px; line-height:1.06; letter-spacing:-.02em; margin:0 0 16px;
+    font-weight:700;
+  }
+  @media (max-width:640px){ .hero h1{font-size:32px;} .hero{padding:28px 22px;} }
+  .hero p{font-size:16.5px; color:var(--ink-soft); max-width:640px; line-height:1.55; margin:0 0 26px;}
+  .hero-actions{display:flex; gap:12px; flex-wrap:wrap;}
+
+  .btn{
+    display:inline-flex; align-items:center; gap:8px;
+    padding:11px 20px; border-radius:10px; font-size:14.5px; font-weight:600;
+    border:1px solid transparent; cursor:pointer; transition:transform .12s ease, box-shadow .12s ease;
+  }
+  .btn:active{transform:scale(.98);}
+  .btn-primary{background:var(--accent); color:#fff;}
+  .btn-primary:hover{box-shadow:0 6px 18px -6px rgba(232,103,43,.55);}
+  .btn-secondary{background:#fff; color:var(--ink); border-color:var(--line);}
+  .btn-secondary:hover{background:var(--accent-soft-2);}
+  .btn:disabled{opacity:.55; cursor:not-allowed; transform:none;}
+  .btn-block{width:100%; justify-content:center;}
+
+  .card-grid{
+    display:grid; grid-template-columns:repeat(3,1fr); gap:18px;
+  }
+  @media (max-width:860px){ .card-grid{grid-template-columns:1fr;} }
+  .info-card{
+    background:var(--panel); border:1px solid var(--line); border-radius:16px;
+    padding:26px; box-shadow:var(--shadow); cursor:pointer;
+    transition:transform .15s ease, border-color .15s ease;
+  }
+  .info-card:hover{transform:translateY(-2px); border-color:#E7D3BE;}
+  .icon-box{
+    width:42px; height:42px; border-radius:11px; background:var(--accent-soft-2);
+    display:flex; align-items:center; justify-content:center; margin-bottom:16px; color:var(--accent-ink);
+  }
+  .icon-box svg{width:20px;height:20px;}
+  .info-card h3{margin:0 0 8px; font-size:16.5px;}
+  .info-card p{margin:0 0 16px; font-size:13.8px; color:var(--ink-soft); line-height:1.5;}
+  .explore-link{font-size:13.5px; font-weight:600; color:var(--accent-ink); display:inline-flex; align-items:center; gap:5px;}
+
+  .section-head{margin-bottom:20px;}
+  .section-head h2{font-size:26px; margin:0 0 8px; letter-spacing:-.01em;}
+  .section-head p{margin:0; color:var(--ink-soft); font-size:14.5px; max-width:640px; line-height:1.55;}
+
+  /* ---------- Learn / accordion ---------- */
+  .accordion{display:flex; flex-direction:column; gap:10px; margin-top:22px;}
+  .acc-item{
+    background:var(--panel); border:1px solid var(--line); border-radius:14px; overflow:hidden;
+  }
+  .acc-item.open{border-color:#EBD3B8; background:var(--accent-soft-2);}
+  .acc-head{
+    display:flex; align-items:center; gap:16px; padding:18px 20px; cursor:pointer;
+  }
+  .acc-num{
+    flex:none; width:32px; height:32px; border-radius:8px; background:var(--accent-soft);
+    color:var(--accent-ink); font-size:12.5px; font-weight:700; display:flex; align-items:center; justify-content:center;
+  }
+  .acc-title{flex:1;}
+  .acc-title b{display:block; font-size:15.5px;}
+  .acc-title span{display:block; font-size:13px; color:var(--ink-soft); margin-top:2px;}
+  .acc-chev{transition:transform .2s ease; color:var(--ink-soft); flex:none;}
+  .acc-item.open .acc-chev{transform:rotate(180deg);}
+  .acc-body{max-height:0; overflow:hidden; transition:max-height .28s ease;}
+  .acc-body-inner{padding:0 20px 22px 68px; font-size:14px; color:#3A342B; line-height:1.65;}
+  .acc-body-inner ul{margin:8px 0 0; padding-left:18px;}
+  .acc-body-inner li{margin-bottom:5px;}
+  .acc-example{
+    margin-top:12px; background:#20190F; color:#F3E9D8; border-radius:10px; padding:14px 16px;
+    font-family:var(--mono); font-size:12.3px; line-height:1.6; white-space:pre-wrap;
+  }
+
+  /* ---------- Toolkit ---------- */
+  .toolkit-grid{display:grid; grid-template-columns:250px 1fr; gap:22px; margin-top:22px; align-items:start;}
+  @media (max-width:860px){ .toolkit-grid{grid-template-columns:1fr;} }
+  .tool-list{display:flex; flex-direction:column; gap:8px;}
+  .tool-item{
+    display:flex; align-items:center; gap:12px; padding:13px 14px; border-radius:12px;
+    background:var(--panel); border:1px solid var(--line); cursor:pointer; text-align:left;
+  }
+  .tool-item.active{background:var(--accent-soft-2); border-color:#EBD3B8;}
+  .tool-ico{
+    width:34px; height:34px; border-radius:9px; background:var(--accent-soft);
+    display:flex; align-items:center; justify-content:center; color:var(--accent-ink); flex:none;
+  }
+  .tool-item.active .tool-ico{background:var(--accent); color:#fff;}
+  .tool-ico svg{width:16px;height:16px;}
+  .tool-item b{display:block; font-size:14px;}
+  .tool-item span{display:block; font-size:12px; color:var(--ink-soft); margin-top:1px;}
+
+  .tool-panel{
+    background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:28px; box-shadow:var(--shadow);
+  }
+  .tool-panel-head{display:flex; gap:14px; margin-bottom:22px;}
+  .tool-panel-head .icon-box{margin-bottom:0;}
+  .tool-panel-head h3{margin:0 0 4px; font-size:19px;}
+  .tool-panel-head p{margin:0; font-size:13.6px; color:var(--ink-soft); line-height:1.5;}
+
+  label{display:block; font-size:13px; font-weight:600; margin:16px 0 7px;}
+  label:first-of-type{margin-top:0;}
+  textarea, input[type=text], select{
+    width:100%; border:1px solid var(--line); border-radius:10px; padding:11px 13px;
+    font-family:inherit; font-size:14px; background:#fff; color:var(--ink);
+    resize:vertical;
+  }
+  textarea:focus, input:focus, select:focus{outline:2px solid var(--accent); outline-offset:1px; border-color:var(--accent);}
+  .row2{display:grid; grid-template-columns:1fr 1fr; gap:16px;}
+  @media (max-width:560px){ .row2{grid-template-columns:1fr;} }
+  .field-note{font-size:12px; color:var(--ink-soft); margin-top:5px;}
+
+  .run-row{margin-top:22px; display:flex; align-items:center; gap:12px;}
+  .spinner{
+    width:15px; height:15px; border-radius:50%; border:2px solid rgba(255,255,255,.4);
+    border-top-color:#fff; animation:spin .7s linear infinite; display:none;
+  }
+  .btn-primary.loading .spinner{display:inline-block;}
+  @keyframes spin{to{transform:rotate(360deg);}}
+
+  .result-box{
+    margin-top:22px; border:1px solid var(--line); border-radius:12px; background:var(--accent-soft-2);
+    padding:20px 22px; font-size:14px; line-height:1.65; color:#3A342B; min-height:70px;
+  }
+  .result-box.empty{color:var(--ink-soft); display:flex; align-items:center; justify-content:center; text-align:center; font-size:13.5px;}
+  .result-box.error{background:#FDECEC; border-color:#F3C6C6; color:#8A2626;}
+  .result-box h4{margin:14px 0 6px; font-size:14.5px;}
+  .result-box h4:first-child{margin-top:0;}
+  .result-box ul{margin:6px 0; padding-left:20px;}
+  .result-box pre{
+    background:#20190F; color:#F3E9D8; padding:12px 14px; border-radius:9px; overflow-x:auto;
+    font-family:var(--mono); font-size:12.3px; line-height:1.6;
+  }
+  .result-box code{font-family:var(--mono); font-size:12.6px; background:rgba(33,28,22,.06); padding:1px 5px; border-radius:4px;}
+  .result-actions{display:flex; justify-content:flex-end; margin-top:10px;}
+  .mini-btn{
+    font-size:12.5px; font-weight:600; color:var(--accent-ink); background:none; border:none; cursor:pointer;
+    display:flex; align-items:center; gap:5px;
+  }
+
+  /* ---------- Templates ---------- */
+  .tpl-controls{display:flex; gap:10px; flex-wrap:wrap; margin:22px 0 24px; align-items:center;}
+  .tpl-search{
+    position:relative; flex:1; min-width:220px;
+  }
+  .tpl-search input{padding-left:38px;}
+  .tpl-search svg{position:absolute; left:12px; top:50%; transform:translateY(-50%); width:16px; height:16px; color:var(--ink-soft);}
+  .chip-row{display:flex; gap:8px; flex-wrap:wrap;}
+  .chip{
+    padding:8px 15px; border-radius:999px; font-size:13px; font-weight:600; cursor:pointer;
+    background:#fff; border:1px solid var(--line); color:var(--ink-soft); white-space:nowrap;
+  }
+  .chip.active{background:var(--accent); color:#fff; border-color:var(--accent);}
+
+  .tpl-grid{display:grid; grid-template-columns:1fr 1fr; gap:16px;}
+  @media (max-width:760px){ .tpl-grid{grid-template-columns:1fr;} }
+  .tpl-card{background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:20px; box-shadow:var(--shadow);}
+  .tpl-card-top{display:flex; justify-content:space-between; align-items:flex-start; gap:10px; margin-bottom:5px;}
+  .tpl-card h4{margin:0; font-size:15.5px;}
+  .tag{
+    font-size:11px; font-weight:700; color:var(--accent-ink); background:var(--accent-soft);
+    padding:4px 10px; border-radius:999px; flex:none; text-transform:uppercase; letter-spacing:.03em;
+  }
+  .tpl-card p{margin:0 0 12px; font-size:13px; color:var(--ink-soft);}
+  .tpl-code{
+    position:relative; background:#20190F; color:#F3E9D8; border-radius:10px; padding:14px 40px 14px 16px;
+    font-family:var(--mono); font-size:12.2px; line-height:1.6; white-space:pre-wrap; word-break:break-word;
+  }
+  .copy-btn{
+    position:absolute; top:10px; right:10px; width:28px; height:28px; border-radius:7px;
+    background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.15); cursor:pointer;
+    display:flex; align-items:center; justify-content:center; color:#F3E9D8;
+  }
+  .copy-btn:hover{background:rgba(255,255,255,.16);}
+  .copy-btn.copied{background:var(--accent); border-color:var(--accent);}
+  .empty-state{padding:50px 0; text-align:center; color:var(--ink-soft); font-size:14px;}
+</style>
+</head>
+<body>
+
+<div class="backdrop" id="backdrop"></div>
+<div class="shell">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="brand-mark">✦</div>
+      <div class="brand-text"><b>PromptKit</b><span>AI Productivity</span></div>
+    </div>
+    <nav class="nav">
+      <button class="nav-item active" data-view="dashboard">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9.5 12 3l9 6.5V21a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1V9.5Z"/></svg>
+        Dashboard
+      </button>
+      <button class="nav-item" data-view="learn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 5.5C4 4 7 3.5 9 3.5s5 .8 5 2.5v14c0-1.7-3-2.5-5-2.5s-5 .5-7 2V5.5Z"/><path d="M22 5.5c-2-1.5-5-2-7-2s-5 .8-5 2.5v14c0-1.7 3-2.5 5-2.5s5 .5 7 2V5.5Z"/></svg>
+        Learn
+      </button>
+      <button class="nav-item" data-view="toolkit">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2-2 2.5-2.5Z"/></svg>
+        Toolkit
+      </button>
+      <button class="nav-item" data-view="templates">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+        Templates
+      </button>
+    </nav>
+    <div class="sidebar-foot">
+      <div class="avatar">Y</div>
+      <div class="who"><b>You</b><span>Signed in</span></div>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <main class="main">
+    <div class="topbar-mobile">
+      <button class="hamburger" id="hamburger">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <b>PromptKit</b>
+    </div>
+
+    <!-- DASHBOARD VIEW -->
+    <section class="view active" id="view-dashboard">
+      <div class="hero">
+        <div class="eyebrow">✦ Prompt Engineering &amp; AI Productivity</div>
+        <h1>Prompt smarter.<br>Ship faster.</h1>
+        <p>A hands-on lab and toolkit for prompt engineering — learn the craft, then put it to work with reusable AI workflows for writing, coding, research, and analysis.</p>
+        <div class="hero-actions">
+          <button class="btn btn-primary" data-goto="learn">Start learning →</button>
+          <button class="btn btn-secondary" data-goto="toolkit">Open the toolkit</button>
+        </div>
+      </div>
+
+      <div class="card-grid">
+        <div class="info-card" data-goto="learn">
+          <div class="icon-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 5.5C4 4 7 3.5 9 3.5s5 .8 5 2.5v14c0-1.7-3-2.5-5-2.5s-5 .5-7 2V5.5Z"/><path d="M22 5.5c-2-1.5-5-2-7-2s-5 .8-5 2.5v14c0-1.7 3-2.5 5-2.5s5 .5 7 2V5.5Z"/></svg></div>
+          <h3>Learn Prompting</h3>
+          <p>Master zero-shot &amp; few-shot prompting, roles, context, instructions, constraints, and structured outputs.</p>
+          <span class="explore-link">Explore →</span>
+        </div>
+        <div class="info-card" data-goto="toolkit">
+          <div class="icon-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2-2 2.5-2.5Z"/></svg></div>
+          <h3>AI Toolkit</h3>
+          <p>Reusable workflows for summarization, email, resumes, coding help, research, and classification.</p>
+          <span class="explore-link">Explore →</span>
+        </div>
+        <div class="info-card" data-goto="templates">
+          <div class="icon-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></div>
+          <h3>Template Library</h3>
+          <p>Copy-ready prompt templates for summarization, classification, and generation you can reuse anywhere.</p>
+          <span class="explore-link">Explore →</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- LEARN VIEW -->
+    <section class="view" id="view-learn">
+      <div class="section-head">
+        <h2>Prompt Engineering, from first principles</h2>
+        <p>A focused curriculum on prompting techniques. Each lesson pairs a clear explanation with a copy-ready example prompt you can reuse.</p>
+      </div>
+      <div class="accordion" id="accordion"></div>
+    </section>
+
+    <!-- TOOLKIT VIEW -->
+    <section class="view" id="view-toolkit">
+      <div class="section-head">
+        <h2 style="font-size:13px; letter-spacing:.08em; text-transform:uppercase; color:var(--accent-ink); font-weight:700; margin-bottom:8px;">AI Productivity Toolkit</h2>
+        <h2>Reusable AI workflows</h2>
+        <p>Pick a workflow, fill in the inputs, and run it. Each tool calls Claude directly — the same patterns you'll learn in the curriculum.</p>
+      </div>
+      <div class="toolkit-grid">
+        <div class="tool-list" id="tool-list"></div>
+        <div class="tool-panel" id="tool-panel"></div>
+      </div>
+    </section>
+
+    <!-- TEMPLATES VIEW -->
+    <section class="view" id="view-templates">
+      <div class="section-head">
+        <h2>Reusable prompt templates</h2>
+        <p>Parameterized, copy-ready templates for the core task families. Variables are in <code style="font-family:var(--mono); background:var(--accent-soft); padding:2px 6px; border-radius:5px;">{braces}</code> — swap them in and reuse anywhere.</p>
+      </div>
+      <div class="tpl-controls">
+        <div class="tpl-search">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+          <input type="text" id="tpl-search" placeholder="Search templates...">
+        </div>
+        <div class="chip-row" id="chip-row"></div>
+      </div>
+      <div class="tpl-grid" id="tpl-grid"></div>
+    </section>
+  </main>
+</div>
+
+<script>
+/* ============================= NAVIGATION ============================= */
+const views = ['dashboard','learn','toolkit','templates'];
+function goto(view){
+  views.forEach(v=>{
+    document.getElementById('view-'+v).classList.toggle('active', v===view);
+  });
+  document.querySelectorAll('.nav-item').forEach(el=>{
+    el.classList.toggle('active', el.dataset.view===view);
+  });
+  document.getElementById('sidebar').classList.remove('open');
+  document.getElementById('backdrop').classList.remove('show');
+  window.scrollTo({top:0, behavior:'smooth'});
+}
+document.querySelectorAll('.nav-item').forEach(el=>el.addEventListener('click', ()=>goto(el.dataset.view)));
+document.querySelectorAll('[data-goto]').forEach(el=>el.addEventListener('click', ()=>goto(el.dataset.goto)));
+document.getElementById('hamburger').addEventListener('click', ()=>{
+  document.getElementById('sidebar').classList.add('open');
+  document.getElementById('backdrop').classList.add('show');
+});
+document.getElementById('backdrop').addEventListener('click', ()=>{
+  document.getElementById('sidebar').classList.remove('open');
+  document.getElementById('backdrop').classList.remove('show');
+});
+
+/* ============================= LEARN CONTENT ============================= */
+const lessons = [
+  {
+    title:"Zero-shot & few-shot prompting",
+    sub:"Give the model a task with no examples, or prime it with a few.",
+    body:`<p><b>Zero-shot</b> means asking for a task directly, trusting the model's general knowledge — good for common, well-defined tasks.</p>
+    <p><b>Few-shot</b> means showing 2–3 examples of the input/output pattern first. Use it when the format, tone, or edge-case handling is specific to you — examples remove ambiguity words can't.</p>
+    <ul><li>Start zero-shot; add examples only if outputs drift from what you want</li><li>2–3 diverse examples beat 10 similar ones</li><li>Keep example format identical to what you want back</li></ul>`,
+    example:`Classify the sentiment of each review as positive, negative, or neutral.
+
+Review: "Fast shipping, exactly as described."
+Sentiment: positive
+
+Review: "Arrived broken and support never replied."
+Sentiment: negative
+
+Review: "{new_review}"
+Sentiment:`
+  },
+  {
+    title:"Roles, context, instructions & constraints",
+    sub:"The four levers that shape every good prompt.",
+    body:`<p>Every strong prompt combines four ingredients:</p>
+    <ul>
+      <li><b>Role</b> — who the model should act as ("You are a senior editor")</li>
+      <li><b>Context</b> — the background it needs to reason correctly</li>
+      <li><b>Instructions</b> — the specific task, stated as an action</li>
+      <li><b>Constraints</b> — length, tone, format, and things to avoid</li>
+    </ul>
+    <p>Order matters less than completeness — a prompt missing constraints is the most common cause of "almost right" output.</p>`,
+    example:`You are a senior copy editor for a fintech newsletter.
+Context: our readers are busy professionals, not experts.
+Task: tighten the paragraph below for clarity.
+Constraints: keep it under 60 words, no jargon, active voice only.
+
+"""
+{paragraph}
+"""`
+  },
+  {
+    title:"Structured outputs (JSON)",
+    sub:"Make the model's output machine-readable and predictable.",
+    body:`<p>When you need to parse the response in code, ask for JSON explicitly and describe the exact schema — field names, types, and allowed values.</p>
+    <ul><li>Say "Return ONLY a JSON object" to suppress preamble</li><li>Spell out enums, e.g. <code>"status": "open"|"closed"</code></li><li>Validate and re-prompt on parse failure rather than guessing</li></ul>`,
+    example:`Extract structured data from the support ticket below.
+Return ONLY a JSON object: { "category": string, "urgency": "low"|"medium"|"high", "summary": string }.
+
+TICKET:
+"""
+{ticket_text}
+"""`
+  },
+  {
+    title:"Summarization, classification & generation",
+    sub:"The three foundational task families.",
+    body:`<p>Almost every text workflow is a variant of one of three tasks:</p>
+    <ul>
+      <li><b>Summarization</b> — compress while preserving meaning; specify length and style</li>
+      <li><b>Classification</b> — assign a label from a fixed set; always give the full label list</li>
+      <li><b>Generation</b> — produce new content; anchor it with role, audience, tone, and length</li>
+    </ul>
+    <p>Naming the family up front helps you pick the right constraints to add.</p>`,
+    example:`Summarize the following meeting notes as 5 bullet points, ordered by importance, each under 15 words. Omit filler.
+
+NOTES:
+"""
+{notes}
+"""`
+  },
+  {
+    title:"AI-assisted coding & debugging",
+    sub:"Treat the model as a pair programmer with explicit modes.",
+    body:`<p>Coding prompts work best when you name the mode explicitly: <b>explain</b>, <b>debug</b>, <b>review</b>, or <b>generate</b>. Each mode implies a different output shape.</p>
+    <ul><li>Always state the language and, for debug/review, paste the full relevant snippet</li><li>Ask for reasoning before the fix so you can sanity-check it</li><li>For generation, specify inputs/outputs and edge cases up front</li></ul>`,
+    example:`You are a senior {language} engineer. Review this code for correctness, readability, and performance. Give prioritized, specific suggestions, then show a revised version.
+
+\`\`\`{language}
+{code}
+\`\`\``
+  },
+  {
+    title:"Evaluating prompts with templates & testing reports",
+    sub:"Turn a one-off prompt into something repeatable and measurable.",
+    body:`<p>Once a prompt works, template it — replace the specific details with <code>{variables}</code> so it's reusable — then test it against a handful of real inputs, including edge cases, before trusting it in a workflow.</p>
+    <ul><li>Keep a small set of test inputs with expected outputs</li><li>Re-run the template whenever you change wording — small changes shift behavior</li><li>Track failures by category, not just pass/fail</li></ul>`,
+    example:`Run this template against 5 sample inputs and report: which passed, which failed, and why, in a short table.
+
+TEMPLATE:
+"""
+{template}
+"""`
+  }
+];
+
+const accordion = document.getElementById('accordion');
+lessons.forEach((l, i)=>{
+  const item = document.createElement('div');
+  item.className = 'acc-item';
+  item.innerHTML = `
+    <div class="acc-head">
+      <div class="acc-num">${String(i+1).padStart(2,'0')}</div>
+      <div class="acc-title"><b>${l.title}</b><span>${l.sub}</span></div>
+      <svg class="acc-chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+    </div>
+    <div class="acc-body"><div class="acc-body-inner">${l.body}<div class="acc-example">${escapeHtml(l.example)}</div></div></div>
+  `;
+  const head = item.querySelector('.acc-head');
+  const body = item.querySelector('.acc-body');
+  head.addEventListener('click', ()=>{
+    const isOpen = item.classList.contains('open');
+    accordion.querySelectorAll('.acc-item').forEach(other=>{
+      other.classList.remove('open');
+      other.querySelector('.acc-body').style.maxHeight = null;
+    });
+    if(!isOpen){
+      item.classList.add('open');
+      body.style.maxHeight = body.scrollHeight + 'px';
+    }
+  });
+  accordion.appendChild(item);
+});
+
+function escapeHtml(str){
+  return str.replace(/[&<>]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+}
+
+/* ============================= TOOLKIT ============================= */
+const ICONS = {
+  summarizer:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M9 13h6M9 17h6"/>',
+  email:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
+  resume:'<path d="M9 2h6l5 5v13a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Z"/><path d="M9 12h6M9 16h6"/>',
+  code:'<path d="m8 6-6 6 6 6M16 6l6 6-6 6"/>',
+  research:'<path d="M9 3a6 6 0 1 0 0 12A6 6 0 0 0 9 3Z"/><path d="M14 14l7 7M9 6v3l2 2"/>',
+  classifier:'<path d="M20.6 12.7 12.7 20.6a2 2 0 0 1-2.83 0L2.9 13.6a2 2 0 0 1 0-2.83L10.8 2.9a2 2 0 0 1 2.83 0l6.97 6.97a2 2 0 0 1 0 2.83Z"/><circle cx="7.5" cy="8.5" r="1.2"/>'
+};
+
+const tools = [
+  { id:'summarizer', name:'Summarizer', tagline:'Condense any text', desc:'Compress any text into a concise, bulleted, or detailed summary while preserving meaning.', icon:'summarizer',
+    fields:[
+      {id:'content', label:'Content to summarize', type:'textarea', placeholder:'Paste an article, meeting notes, transcript...', rows:7},
+      {id:'style', label:'Summary style', type:'select', options:['Concise paragraph','Bullet points','Executive summary','One sentence']}
+    ],
+    build:(v)=>`Summarize the following content as: ${v.style}. Preserve the key meaning, omit filler, and do not add information not present in the source.\n\nCONTENT:\n"""\n${v.content}\n"""`,
+    format:'text', runLabel:'Summarize'
+  },
+  { id:'email', name:'Email Writer', tagline:'Draft ready-to-send emails', desc:'Draft a complete, ready-to-send email from a purpose, audience, tone, and key points.', icon:'email',
+    fields:[
+      {id:'purpose', label:'What is this email for?', type:'text', placeholder:'e.g. Follow up with a client after a product demo'},
+      {id:'audience', label:'Audience', type:'text', placeholder:'e.g. A prospective customer', half:true},
+      {id:'tone', label:'Tone', type:'select', options:['Professional','Friendly','Direct','Warm','Formal'], half:true},
+      {id:'points', label:'Key points to include (one per line)', type:'textarea', placeholder:'Thank them for their time\nMention the pricing PDF attached\nPropose a call next week', rows:4},
+      {id:'sender', label:'Your name (for the sign-off)', type:'text', placeholder:'e.g. Alex'}
+    ],
+    build:(v)=>`You are a business writer. Write an email.\nPurpose: ${v.purpose}\nAudience: ${v.audience}\nTone: ${v.tone}\nKey points:\n${v.points}\nSign off as ${v.sender}.\nReturn ONLY JSON: { "subject": string, "body": string }.`,
+    format:'email', runLabel:'Write email'
+  },
+  { id:'resume', name:'Resume Assistant', tagline:'Improve & tailor resumes', desc:'Improve your resume with stronger bullet points, or tailor it to a specific job description.', icon:'resume',
+    fields:[
+      {id:'resume', label:'Your resume (paste as text)', type:'textarea', placeholder:'Paste your current resume content here...', rows:8},
+      {id:'mode', label:'Mode', type:'select', options:['Improve','Tailor to job description'], half:true},
+      {id:'job', label:'Job description (optional)', type:'textarea', placeholder:'Paste the target job description...', rows:4, half:true}
+    ],
+    build:(v)=>`You are a professional resume writer. Mode: ${v.mode}. Rewrite the resume below with stronger, quantified bullet points and clear structure.${v.job ? `\nTailor it specifically to this job description:\n"""\n${v.job}\n"""` : ''}\n\nRESUME:\n"""\n${v.resume}\n"""`,
+    format:'text', runLabel:'Improve resume'
+  },
+  { id:'coding', name:'Coding Assistant', tagline:'Explain, debug, review, generate', desc:'Explain, debug, review, or generate code — a pair programmer that works in any language.', icon:'code',
+    fields:[
+      {id:'mode', label:'Mode', type:'select', options:['Explain code','Debug code','Review code','Generate code'], half:true},
+      {id:'language', label:'Language', type:'text', placeholder:'JavaScript', half:true},
+      {id:'code', label:'Code', type:'textarea', placeholder:'Paste code here...', rows:8},
+      {id:'question', label:'Question / request (optional)', type:'textarea', placeholder:'Describe what you need...', rows:3}
+    ],
+    build:(v)=>`You are a senior ${v.language||'software'} engineer. Mode: ${v.mode}.\n${v.question ? `Specific request: ${v.question}\n` : ''}\nCODE:\n\`\`\`${v.language}\n${v.code}\n\`\`\``,
+    format:'code', runLabel:'Run assistant'
+  },
+  { id:'research', name:'Research Assistant', tagline:'Web-grounded reports', desc:'Get a structured, web-grounded research report on any topic or question — with caveats and next steps.', icon:'research',
+    fields:[
+      {id:'topic', label:'Topic', type:'text', placeholder:'e.g. Adoption of solid-state batteries in EVs'},
+      {id:'question', label:'Specific question (optional)', type:'textarea', placeholder:'e.g. What are the main cost barriers to commercial scale?', rows:3}
+    ],
+    build:(v)=>`You are a research analyst. Produce a Markdown briefing on "${v.topic}" with sections: Overview, Key Findings, Considerations & Caveats, Next Steps. Be factual and flag uncertainty.${v.question ? `\nSpecific question: ${v.question}` : ''}`,
+    format:'text', runLabel:'Research', useSearch:true,
+    resultNote:'This uses live web context, so it may take a few extra seconds.'
+  },
+  { id:'classifier', name:'Classifier', tagline:'Structured JSON classification', desc:'Sort text into one of your categories with a confidence score and reasoning — returns structured JSON.', icon:'classifier',
+    fields:[
+      {id:'text', label:'Text to classify', type:'textarea', placeholder:'Paste a review, support ticket, message...', rows:6},
+      {id:'categories', label:'Categories (one per line, at least two)', type:'textarea', placeholder:'Billing\nBug\nFeature request\nHow-to', rows:4}
+    ],
+    build:(v)=>`You are a classifier. Assign the text to exactly one category from this list: ${v.categories.split('\n').map(s=>s.trim()).filter(Boolean).join(', ')}.\nReturn ONLY a JSON object: { "category": string, "confidence": number (0-1), "reasoning": string }.\n\nTEXT:\n"""\n${v.text}\n"""`,
+    format:'classification', runLabel:'Classify'
+  }
+];
+
+let activeTool = tools[0].id;
+const toolList = document.getElementById('tool-list');
+const toolPanel = document.getElementById('tool-panel');
+
+function renderToolList(){
+  toolList.innerHTML = '';
+  tools.forEach(t=>{
+    const btn = document.createElement('button');
+    btn.className = 'tool-item' + (t.id===activeTool ? ' active' : '');
+    btn.innerHTML = `<div class="tool-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">${ICONS[t.icon]}</svg></div>
+      <div><b>${t.name}</b><span>${t.tagline}</span></div>`;
+    btn.addEventListener('click', ()=>{ activeTool = t.id; renderToolList(); renderToolPanel(); });
+    toolList.appendChild(btn);
+  });
+}
+
+function renderToolPanel(){
+  const t = tools.find(x=>x.id===activeTool);
+  let fieldsHtml = '';
+  let i = 0;
+  while(i < t.fields.length){
+    const f = t.fields[i];
+    if(f.half && t.fields[i+1] && t.fields[i+1].half){
+      fieldsHtml += `<div class="row2">${fieldHtml(f)}${fieldHtml(t.fields[i+1])}</div>`;
+      i += 2;
+    } else {
+      fieldsHtml += fieldHtml(f);
+      i += 1;
+    }
+  }
+  toolPanel.innerHTML = `
+    <div class="tool-panel-head">
+      <div class="icon-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">${ICONS[t.icon]}</svg></div>
+      <div><h3>${t.name}</h3><p>${t.desc}</p></div>
+    </div>
+    <div id="fields">${fieldsHtml}</div>
+    <div class="run-row">
+      <button class="btn btn-primary" id="run-btn"><span class="spinner"></span><span id="run-label">${t.runLabel}</span></button>
+    </div>
+    <div class="result-box empty" id="result-box">${t.resultNote || 'Your result will appear here.'}</div>
+  `;
+  document.getElementById('run-btn').addEventListener('click', ()=>runTool(t));
+}
+
+function fieldHtml(f){
+  if(f.type==='textarea'){
+    return `<div><label>${f.label}</label><textarea id="f-${f.id}" rows="${f.rows||4}" placeholder="${f.placeholder||''}"></textarea></div>`;
+  }
+  if(f.type==='select'){
+    return `<div><label>${f.label}</label><select id="f-${f.id}">${f.options.map(o=>`<option>${o}</option>`).join('')}</select></div>`;
+  }
+  return `<div><label>${f.label}</label><input type="text" id="f-${f.id}" placeholder="${f.placeholder||''}"></div>`;
+}
+
+function getFieldValues(t){
+  const v = {};
+  t.fields.forEach(f=>{
+    const el = document.getElementById('f-'+f.id);
+    v[f.id] = el.value.trim();
+  });
+  return v;
+}
+
+async function runTool(t){
+  const v = getFieldValues(t);
+  const required = t.fields.filter(f => !f.placeholder || !f.placeholder.includes('optional')).filter(f => f.label.indexOf('optional')===-1);
+  const missing = t.fields.find(f => f.label.toLowerCase().indexOf('optional')===-1 && !v[f.id]);
+  const resultBox = document.getElementById('result-box');
+  if(missing){
+    resultBox.className = 'result-box error';
+    resultBox.innerHTML = `Please fill in "${missing.label}" before running this tool.`;
+    return;
+  }
+
+  const runBtn = document.getElementById('run-btn');
+  runBtn.classList.add('loading');
+  runBtn.disabled = true;
+  document.getElementById('run-label').textContent = 'Running…';
+  resultBox.className = 'result-box empty';
+  resultBox.textContent = 'Thinking...';
+
+  try{
+    const prompt = t.build(v);
+    const body = {
+      model: 'claude-sonnet-4-6',
+      max_tokens: 1000,
+      messages: [{ role:'user', content: prompt }]
+    };
+    if(t.useSearch){
+      body.tools = [{ type:'web_search_20250305', name:'web_search' }];
+    }
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify(body)
+    });
+    const data = await res.json();
+    if(!res.ok){
+      throw new Error((data && data.error && data.error.message) || 'Request failed');
+    }
+    const text = (data.content || []).filter(b=>b.type==='text').map(b=>b.text).join('\n').trim();
+    renderResult(t, text);
+  } catch(err){
+    resultBox.className = 'result-box error';
+    resultBox.textContent = 'Something went wrong: ' + err.message;
+  } finally {
+    runBtn.classList.remove('loading');
+    runBtn.disabled = false;
+    document.getElementById('run-label').textContent = t.runLabel;
+  }
+}
+
+function stripFence(s){
+  return s.replace(/^```json\s*/i,'').replace(/^```\s*/,'').replace(/```\s*$/,'').trim();
+}
+
+function renderResult(t, raw){
+  const resultBox = document.getElementById('result-box');
+  resultBox.className = 'result-box';
+
+  if(t.format === 'email'){
+    try{
+      const obj = JSON.parse(stripFence(raw));
+      resultBox.innerHTML = `<h4>Subject</h4><p>${escapeHtml(obj.subject||'')}</p><h4>Body</h4><p style="white-space:pre-wrap;">${escapeHtml(obj.body||'')}</p>`;
+    } catch(e){
+      resultBox.innerHTML = `<p style="white-space:pre-wrap;">${escapeHtml(raw)}</p>`;
+    }
+    addCopyAction(resultBox, raw);
+    return;
+  }
+
+  if(t.format === 'classification'){
+    try{
+      const obj = JSON.parse(stripFence(raw));
+      const pct = Math.round((obj.confidence||0)*100);
+      resultBox.innerHTML = `
+        <div style="display:flex; align-items:center; gap:10px; margin-bottom:10px;">
+          <span class="tag" style="font-size:12px;">${escapeHtml(obj.category||'—')}</span>
+          <span style="font-size:13px; color:var(--ink-soft);">${pct}% confidence</span>
+        </div>
+        <p style="margin:0;">${escapeHtml(obj.reasoning||'')}</p>`;
+    } catch(e){
+      resultBox.innerHTML = `<p style="white-space:pre-wrap;">${escapeHtml(raw)}</p>`;
+    }
+    addCopyAction(resultBox, raw);
+    return;
+  }
+
+  if(t.format === 'code'){
+    resultBox.innerHTML = simpleMarkdown(raw);
+    addCopyAction(resultBox, raw);
+    return;
+  }
+
+  // plain text / research markdown
+  resultBox.innerHTML = simpleMarkdown(raw);
+  addCopyAction(resultBox, raw);
+}
+
+function addCopyAction(box, raw){
+  const actions = document.createElement('div');
+  actions.className = 'result-actions';
+  actions.innerHTML = `<button class="mini-btn">Copy result</button>`;
+  actions.querySelector('button').addEventListener('click', (e)=>{
+    navigator.clipboard.writeText(raw);
+    e.target.textContent = 'Copied ✓';
+    setTimeout(()=> e.target.textContent = 'Copy result', 1400);
+  });
+  box.appendChild(actions);
+}
+
+// very small markdown renderer: headers, bold, code fences, lists
+function simpleMarkdown(md){
+  let html = escapeHtml(md);
+  html = html.replace(/```([\s\S]*?)```/g, (m, code) => `<pre>${code.replace(/^\w+\n/, '')}</pre>`);
+  html = html.replace(/^### (.*)$/gm, '<h4>$1</h4>');
+  html = html.replace(/^## (.*)$/gm, '<h4>$1</h4>');
+  html = html.replace(/^# (.*)$/gm, '<h4>$1</h4>');
+  html = html.replace(/\*\*(.*?)\*\*/g, '<b>$1</b>');
+  html = html.replace(/`([^`]+)`/g, '<code>$1</code>');
+  html = html.replace(/(^|\n)-\s(.*)/g, '$1<li>$2</li>');
+  html = html.replace(/(<li>.*<\/li>)/gs, '<ul>$1</ul>');
+  html = html.split(/\n{2,}/).map(block=>{
+    if(block.match(/^<(h4|ul|pre)/)) return block;
+    return `<p>${block.replace(/\n/g,'<br>')}</p>`;
+  }).join('');
+  return html;
+}
+
+renderToolList();
+renderToolPanel();
+
+/* ============================= TEMPLATES ============================= */
+const templates = [
+  { title:'Bullet-point summary', cat:'Summarization', desc:'Condense long content into scannable key points.',
+    code:`Summarize the following {content_type} as {count} bullet\npoints, ordered by importance, each under 15 words. Omit\nfiller and do not add information not present.\n\nINPUT:\n"""\n{input}\n"""` },
+  { title:'Executive summary', cat:'Summarization', desc:'A short overview for decision-makers.',
+    code:`You are an analyst. Write a 3-sentence executive summary of\nthe following {content_type} for a {audience}. Lead with the\nkey takeaway, then supporting context, then implications.\n\nINPUT:\n"""\n{input}\n"""` },
+  { title:'Multi-label classifier', cat:'Classification', desc:'Assign text to one of N categories with confidence.',
+    code:`You are a classifier. Assign the text to exactly one\ncategory from this list: {categories}.\nReturn ONLY a JSON object: { "category": string,\n"confidence": number (0-1), "reasoning": string }.\n\nTEXT:\n"""\n{input}\n"""` },
+  { title:'Sentiment + aspect', cat:'Classification', desc:'Detect sentiment per aspect mentioned.',
+    code:`For each aspect mentioned in the review, return a JSON array\nof objects: { "aspect": string, "sentiment":\n"positive"|"negative"|"neutral", "quote": string }.\n\nREVIEW:\n"""\n{input}\n"""` },
+  { title:'Role-based content generator', cat:'Generation', desc:'Generate on-brand content for a role and audience.',
+    code:`You are a {role}. Write {content_type} for {audience} about\n{topic}. Tone: {tone}. Length: {length}. Constraints:\n{constraints}.\n\nReturn only the content.` },
+  { title:'Professional email draft', cat:'Email', desc:'Draft a complete email from intent + key points.',
+    code:`You are a business writer. Write an email.\nPurpose: {purpose}\nAudience: {audience}\nTone: {tone}\nKey points:\n{key_points}\nSign off as {sender_name}.\nReturn ONLY JSON: { "subject": string, "body": string }.` },
+  { title:'Reply to a thread', cat:'Email', desc:'Reply in context to an existing email thread.',
+    code:`You are replying to the email thread below. Match the\nthread's tone. Address the sender's latest question:\n{question}. Keep the reply under {length} words.\n\nTHREAD:\n"""\n{thread}\n"""` },
+  { title:'Code review', cat:'Coding', desc:'Get prioritized, specific review feedback.',
+    code:`You are a senior {language} engineer. Review this code for\ncorrectness, readability, and performance. Give prioritized,\nspecific suggestions (most important first). Then show a\nrevised version.\n\n\`\`\`{language}\n{code}\n\`\`\`` },
+  { title:'Bug finder', cat:'Coding', desc:'Identify and fix bugs with explanations.',
+    code:`Find the bugs in this {language} code. For each bug: explain\nit in one sentence, then show the corrected line. Finally,\nprovide the full corrected code.\n\n\`\`\`{language}\n{code}\n\`\`\`` },
+  { title:'Topic briefing', cat:'Research', desc:'A structured, web-grounded briefing.',
+    code:`You are a research analyst. Produce a Markdown briefing on "\n{topic}" with sections: Overview, Key Findings,\nConsiderations & Caveats, Next Steps. Be factual and flag\nuncertainty.\n\nSpecific question: {question}` },
+  { title:'Comparison table', cat:'Research', desc:'Compare options across criteria.',
+    code:`Compare these options: {options}. Return a Markdown table\nwith columns: Option, {criteria}. Add a one-paragraph\nrecommendation below the table for a {audience} prioritizing\n{priority}.` }
+];
+
+const categories = ['All','Summarization','Classification','Generation','Email','Coding','Research'];
+let activeCat = 'All';
+let searchTerm = '';
+
+const chipRow = document.getElementById('chip-row');
+categories.forEach(c=>{
+  const chip = document.createElement('button');
+  chip.className = 'chip' + (c==='All' ? ' active' : '');
+  chip.textContent = c;
+  chip.addEventListener('click', ()=>{
+    activeCat = c;
+    chipRow.querySelectorAll('.chip').forEach(x=>x.classList.remove('active'));
+    chip.classList.add('active');
+    renderTemplates();
+  });
+  chipRow.appendChild(chip);
+});
+
+document.getElementById('tpl-search').addEventListener('input', (e)=>{
+  searchTerm = e.target.value.toLowerCase();
+  renderTemplates();
+});
+
+function renderTemplates(){
+  const grid = document.getElementById('tpl-grid');
+  const filtered = templates.filter(t=>{
+    const matchCat = activeCat==='All' || t.cat===activeCat;
+    const matchSearch = !searchTerm || (t.title+t.desc+t.code).toLowerCase().includes(searchTerm);
+    return matchCat && matchSearch;
+  });
+  if(filtered.length===0){
+    grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1;">No templates match your search.</div>`;
+    return;
+  }
+  grid.innerHTML = filtered.map((t,idx)=>`
+    <div class="tpl-card">
+      <div class="tpl-card-top"><h4>${t.title}</h4><span class="tag">${t.cat}</span></div>
+      <p>${t.desc}</p>
+      <div class="tpl-code">${escapeHtml(t.code)}<button class="copy-btn" data-idx="${idx}" title="Copy">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg>
+      </button></div>
+    </div>
+  `).join('');
+  grid.querySelectorAll('.copy-btn').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      const t = filtered[+btn.dataset.idx];
+      navigator.clipboard.writeText(t.code);
+      btn.classList.add('copied');
+      btn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg>';
+      setTimeout(()=>{
+        btn.classList.remove('copied');
+        btn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg>';
+      }, 1400);
+    });
+  });
+}
+renderTemplates();
+</script>
+</body>
+</html>
